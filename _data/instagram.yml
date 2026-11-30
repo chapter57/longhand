@@ -263,6 +263,8 @@
       file: assets/calendar/flat-lay.jpg
     - kind: picture
       file: assets/calendar/grid-close.jpg
+    - kind: picture
+      file: assets/instagram/calendar-boost-5.jpg
 
 - id: calendar-2027
   caption: |
