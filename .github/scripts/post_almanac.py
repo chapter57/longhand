@@ -183,7 +183,8 @@ def evening(e, social):
             # Instagram links don't work in captions, so the link is in the profile.
             "instagram": f"{top}\n\n{alt}\n\nToday in the almanac: {e['name']}. The link is in our bio, longhandlit.com."
                          f"\n\n{instagram_tags(writer_tag(e), seed=day_seed(e))}",
-            "fallback": curly(str(p["text"]).strip()) + "\n— " + curly(p["author"])}
+            "fallback": curly(str(p["text"]).strip()) + "\n— " + curly(p["author"]),
+            **daily_carousel(e, f"an evening reading from {curly(p['author'])}")}
 
 
 def about_card(e, p, date):
@@ -197,7 +198,29 @@ def about_card(e, p, date):
             "image": (f"assets/cards/{e['month']}-{e['day']}.png", alt[:1900]),
             "instagram": f"{top}\n\n{about}\n\nToday in the almanac: {e['name']}. The link is in our bio, longhandlit.com."
                          f"\n\n{instagram_tags(writer_tag(e), '#books', seed=day_seed(e))}",
-            "fallback": about}
+            "fallback": about,
+            **daily_carousel(e, "a few words about the writer, and where to start")}
+
+
+def daily_carousel(e, inside):
+    """Instagram's evening post as a carousel, when its slides have been drawn
+    (assets/instagram/daily/, by .github/instagram/daily.mjs): the portrait,
+    the reading, where to start, and an invitation to follow. The caption
+    leads with the story, so it reads well before the "more" cut, and asks a
+    question, since comments help a post reach new readers."""
+    key = f"{e['month']}-{e['day']}"
+    if not os.path.exists(f"assets/instagram/daily/{key}-1.jpg"):
+        return {}
+    name = re.sub(r" \(.*\)$", "", str(e["name"]))
+    person = e.get("kind") in ("Born", "Died")
+    ask = (f"Have you read {name}? Tell us where you started, or where you'd start a friend."
+           if person else "Have you read it? Tell us in the comments.")
+    caption = (f"{curly(' '.join(str(e['note']).split()))}\n\n{headline(e)} Swipe for {inside}. →\n\n{ask}"
+               "\n\nSave this for your reading list. The whole story is in the almanac, at the link in our bio."
+               f"\n\n{instagram_tags(writer_tag(e), seed=day_seed(e))}")
+    return {"instagram": curly(caption),
+            "instagram_images": [f"assets/instagram/daily/{key}-{n}.jpg" for n in (1, 2, 3)]
+                                + ["assets/instagram/daily/end.jpg"]}
 
 
 def meme(e, social, name=""):
@@ -514,8 +537,10 @@ def post_instagram(e, post, dry):
         return False
     if post.get("video"):
         return post_instagram_reel(post, dry)
-    month, day = e["month"], e["day"]
     base = os.environ.get("INSTAGRAM_IMAGE_BASE", "").strip() or SITE
+    if post.get("instagram_images"):
+        return publish_carousel([f"{base}/{p}" for p in post["instagram_images"]], post["instagram"][:2200], dry)
+    month, day = e["month"], e["day"]
     image = f"{base}/{post.get('instagram_image') or f'assets/cards/{month}-{day}.jpg'}"
     caption = post["instagram"][:2200]
     if dry:
@@ -610,18 +635,26 @@ def post_instagram_carousel(name, dry):
     base = os.environ.get("INSTAGRAM_IMAGE_BASE", "").strip() or SITE
     images = [f"{base}/assets/instagram/{name}-{n}.jpg" for n in range(1, len(post["slides"]) + 1)]
     caption = curly(post["caption"].strip())[:2200]
+    if not dry and not os.environ.get("INSTAGRAM_TOKEN"):
+        raise SystemExit("Instagram: no token set.")
+    publish_carousel(images, caption, dry)
+
+
+def publish_carousel(images, caption, dry):
+    """Posts pictures (by their public addresses) as one Instagram carousel."""
     if dry:
         print(f"--- Instagram carousel ({len(caption)} characters) ---\n{caption}\n" + "\n".join(images))
-        return
+        return False
     if not os.environ.get("INSTAGRAM_TOKEN"):
-        raise SystemExit("Instagram: no token set.")
+        print("Instagram: no token set, skipping.")
+        return False
     token = instagram_token()
     me = instagram_call("me", {"fields": "user_id,username"}, token)
     user = me["user_id"]
     recent = instagram_call(f"{user}/media", {"fields": "caption", "limit": 5}, token)
-    if any((m.get("caption") or "").strip() == caption for m in recent.get("data", [])):
+    if any((m.get("caption") or "").strip() == caption.strip() for m in recent.get("data", [])):
         print("Instagram: already posted, skipping.")
-        return
+        return True
 
     def ready(container):
         # Instagram fetches each picture from the site before it can be used.
@@ -640,6 +673,7 @@ def post_instagram_carousel(name, dry):
                                                    "caption": caption}, token, post=True)["id"])
     out = instagram_call(f"{user}/media_publish", {"creation_id": album}, token, post=True)
     print(f"Instagram: posted carousel {out.get('id')} as @{me.get('username')}")
+    return True
 
 
 def main():

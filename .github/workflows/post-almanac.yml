@@ -1,6 +1,7 @@
 # Posts the day's almanac to Bluesky and Mastodon three times a day: the
 # entry in the morning, a quote at midday and a quote card in the evening,
-# which also goes to Instagram (its one post a day). The afternoon memes and
+# which also goes to Instagram (its one post a day, as a four-slide carousel
+# when .github/instagram/daily.mjs has drawn that day's slides). The afternoon memes and
 # the scheduled reels were retired in November 2026; a reel can still be
 # posted by hand.
 # The script is .github/scripts/post_almanac.py. The accounts' passwords are
