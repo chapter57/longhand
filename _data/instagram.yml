@@ -245,6 +245,27 @@
     - kind: end
       lines: ["Save this for Halloween night", "Send it to someone who loves a scare", "All five are at the link in our bio"]
 
+- id: calendar-boost
+  caption: |
+    The Longhand Almanac 2027: a wall calendar with a great writer for every day of the year.
+
+    Each month opens with a full-page portrait, one of the writer's most famous lines and the story of their life: Poe, Dickens, Shakespeare, Whitman, Dickinson, Kafka and more. Below it, a literary birthday on all 365 days.
+
+    A gift for the reader in your life, or for your own wall. Find it at longhandlit.com/calendar (link in bio).
+
+    #wallcalendar #literarygifts #classicliterature #bookishgifts
+  slides:
+    - kind: picture
+      file: assets/instagram/calendar-boost-1.jpg
+    - kind: picture
+      file: assets/calendar/hanging-desk.jpg
+    - kind: picture
+      file: assets/calendar/flat-lay.jpg
+    - kind: picture
+      file: assets/calendar/grid-close.jpg
+    - kind: picture
+      file: assets/instagram/calendar-boost-5.jpg
+
 - id: calendar-2027
   caption: |
     New from Longhand Publishing: The Longhand Almanac 2027, a wall calendar with a writer for every day of the year.
