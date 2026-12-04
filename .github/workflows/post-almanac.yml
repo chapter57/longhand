@@ -26,7 +26,7 @@ on:
       slot:
         description: "Which post"
         type: choice
-        options: [morning, midday, evening, announcement, instagram, reel]
+        options: [morning, midday, evening, announcement, instagram, reel, delete]
         default: morning
       announcement:
         description: 'For "announcement", "instagram" or "reel": the post''s id in _data/announcements.yml, instagram.yml or reels.yml'

@@ -94,6 +94,60 @@ BLUESKY_IMAGE_LIMIT = 1_000_000  # bytes
 MONTHS = ["January", "February", "March", "April", "May", "June", "July",
           "August", "September", "October", "November", "December"]
 USER_AGENT = "LonghandAlmanac/1.0 (" + SITE + ")"
+# Words Longhand never posts, even inside an old book's title. A post that
+# contains one is held back, and SLOT=delete removes any already posted.
+NEVER = re.compile(r"\bnigg(?:er|a|ah)s?\b", re.I)
+
+
+def unsafe(post):
+    """True if any of a post's words contain a word Longhand never posts."""
+    words = [post.get(k) or "" for k in ("bluesky", "mastodon", "instagram", "fallback")]
+    if post.get("image"):
+        words.append(post["image"][1])
+    return any(NEVER.search(str(w)) for w in words)
+
+
+def delete_unsafe(dry):
+    """Deletes the account's Bluesky posts that contain a word Longhand never
+    posts, and lists any Instagram posts that do (Instagram's API can't
+    delete them; they have to be deleted in the app)."""
+    handle, password = os.environ.get("BLUESKY_HANDLE"), os.environ.get("BLUESKY_APP_PASSWORD")
+    if handle and password:
+        api = "https://bsky.social/xrpc/"
+        session = request(api + "com.atproto.server.createSession", {"identifier": handle, "password": password})
+        auth = {"Authorization": "Bearer " + session["accessJwt"]}
+        cursor, found, seen = "", [], 0
+        while True:
+            feed = request(api + "app.bsky.feed.getAuthorFeed?limit=100&filter=posts_no_replies&actor="
+                           + session["did"] + (f"&cursor={urllib.parse.quote(cursor)}" if cursor else ""), headers=auth)
+            for item in feed.get("feed", []):
+                post = item.get("post", {})
+                if post.get("author", {}).get("did") != session["did"]:
+                    continue
+                seen += 1
+                ext = post.get("record", {}).get("embed", {}).get("external", {})
+                text = " ".join([post.get("record", {}).get("text", ""), ext.get("title", ""), ext.get("description", "")])
+                if NEVER.search(text):
+                    found.append(post["uri"])
+            cursor = feed.get("cursor")
+            if not cursor or not feed.get("feed"):
+                break
+        print(f"Bluesky: looked at {seen} posts; {len(found)} to delete.")
+        for uri in found:
+            rkey = uri.rsplit("/", 1)[-1]
+            if dry:
+                print("Bluesky: would delete", uri)
+                continue
+            request(api + "com.atproto.repo.deleteRecord", {"repo": session["did"], "collection": "app.bsky.feed.post",
+                                                             "rkey": rkey}, headers=auth)
+            print("Bluesky: deleted", uri)
+    if os.environ.get("INSTAGRAM_TOKEN"):
+        token = instagram_token()
+        user = instagram_call("me", {"fields": "user_id"}, token)["user_id"]
+        media = instagram_call(f"{user}/media", {"fields": "caption,permalink", "limit": 100}, token)
+        bad = [m.get("permalink") for m in media.get("data", []) if NEVER.search(m.get("caption") or "")]
+        print(f"Instagram: looked at {len(media.get('data', []))} posts; "
+              + ("none to delete." if not bad else "delete these in the app: " + ", ".join(bad)))
 
 
 def read_entries():
@@ -696,6 +750,9 @@ def main():
         # plates and the writers' own words. _data/memes.yml is kept as a record.
         print("Memes are retired; nothing to post.")
         return
+    if slot == "delete":
+        delete_unsafe(dry)
+        return
     if slot == "instagram":
         post_instagram_carousel(os.environ.get("ANNOUNCEMENT", "").strip(), dry)
         return
@@ -710,6 +767,9 @@ def main():
     e, post = found[0], SLOTS[slot](found[0], social[0] if social else None)
     if not post:
         print(f"No {slot} post for {want}; nothing to post.")
+        return
+    if unsafe(post):
+        print(f"The {slot} post for {want} contains a word Longhand never posts; not posting it.")
         return
     posted = os.environ.get("POSTED_DIR", "").strip()
     if posted:
