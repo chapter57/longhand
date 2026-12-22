@@ -31,6 +31,9 @@ for name, query in wanted.items():
                  "gsrnamespace": 6, "gsrlimit": 30, "prop": "imageinfo",
                  "iiprop": "url|extmetadata|size", "iiurlwidth": 1600})
     pages = sorted(found.get("query", {}).get("pages", {}).values(), key=lambda p: p.get("index", 99))
+    if not pages:
+        # Say why a search came back empty (an API error, a warning, or no matches).
+        print(name, "found nothing:", json.dumps({k: v for k, v in found.items() if k != "query"})[:500])
     credits = []
     for p in pages:
         if len(credits) >= PER:
