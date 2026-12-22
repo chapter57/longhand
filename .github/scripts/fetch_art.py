@@ -2,7 +2,7 @@
 .github/art/wanted.yml and saves the best few of each, at 1600 pixels wide,
 in .github/art/found/<name>/, with credits.yml (title, maker, date, license,
 page). Files that aren't clearly public domain are skipped."""
-import json, os, re, urllib.parse, urllib.request
+import json, os, re, time, urllib.parse, urllib.request
 import yaml
 
 API = "https://commons.wikimedia.org/w/api.php"
@@ -26,10 +26,19 @@ for name, query in wanted.items():
     out = f".github/art/found/{name}"
     if os.path.exists(f"{out}/credits.yml"):
         continue
+    # Commons search sometimes answers "too busy": wait and ask again, and if
+    # it never answers, save nothing, so the search is tried again next time.
+    for attempt in range(5):
+        found = get({"action": "query", "generator": "search", "gsrsearch": f"filetype:bitmap {query}",
+                     "gsrnamespace": 6, "gsrlimit": 30, "prop": "imageinfo",
+                     "iiprop": "url|extmetadata|size", "iiurlwidth": 1600})
+        if "error" not in found:
+            break
+        time.sleep(30 * (attempt + 1))
+    if "error" in found:
+        print(name, "skipped for now:", found["error"].get("code"))
+        continue
     os.makedirs(out, exist_ok=True)
-    found = get({"action": "query", "generator": "search", "gsrsearch": f"filetype:bitmap {query}",
-                 "gsrnamespace": 6, "gsrlimit": 30, "prop": "imageinfo",
-                 "iiprop": "url|extmetadata|size", "iiurlwidth": 1600})
     pages = sorted(found.get("query", {}).get("pages", {}).values(), key=lambda p: p.get("index", 99))
     if not pages:
         # Say why a search came back empty (an API error, a warning, or no matches).
